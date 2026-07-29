@@ -5,9 +5,19 @@ const router = createRouter({
   routes: [
     {
       path: '/',
-      name: 'home',
-      component: () => import('@/views/home/index.vue'),
-      meta: { title: 'Drama AI' },
+      name: 'poster-layers',
+      component: () => import('@/views/poster-layers/index.vue'),
+      meta: { title: '剧元宇宙 · 图层拼装' },
+    },
+    {
+      path: '/full',
+      name: 'poster-full',
+      component: () => import('@/views/poster-full/index.vue'),
+      meta: { title: '剧元宇宙 · 全图合成' },
+    },
+    {
+      path: '/home',
+      redirect: '/',
     },
   ],
   scrollBehavior() {
@@ -16,7 +26,7 @@ const router = createRouter({
 })
 
 router.afterEach((to) => {
-  const title = (to.meta.title as string) || 'Drama AI'
+  const title = (to.meta.title as string) || '剧元宇宙 DramaVerse'
   document.title = title
 })
 
