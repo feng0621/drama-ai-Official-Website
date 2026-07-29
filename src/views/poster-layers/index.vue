@@ -1,6 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, type CSSProperties } from 'vue'
 import manifest from '@/assets/layers/manifest.json'
+import {
+  trackDeviceView,
+  trackPageLoadError,
+  trackPageLoadSuccess,
+  trackPageSlowLoad,
+  trackScrollDepth,
+  trackSectionView,
+} from '@/utils/analytics'
 
 type LayerStyle = {
   fontSize?: number
@@ -38,6 +46,23 @@ type ManifestLayer = {
   maskGradient?: string
 }
 
+type TrackSection = {
+  id: string
+  top: number
+  height: number
+}
+
+/** Invisible markers — each `id` is fired as its own GA4 event name when visible. */
+const TRACK_SECTIONS: TrackSection[] = [
+  { id: 'introduction', top: 0, height: 850 },
+  { id: 'features', top: 868, height: 220 },
+  { id: 'qr_app', top: 1914, height: 309 },
+  { id: 'qr_scan', top: 2262, height: 140 },
+  { id: 'red_packet', top: 2488, height: 324 },
+  { id: 'benefits', top: 2829, height: 364 },
+  { id: 'qr_customer_service', top: 3351, height: 280 },
+]
+
 const DESIGN_W = manifest.width
 const DESIGN_H = manifest.height
 
@@ -73,21 +98,131 @@ function calcScale(width: number) {
 const scale = ref(typeof window !== 'undefined' ? calcScale(window.innerWidth) : 1)
 
 function updateScale() {
-  scale.value = calcScale(readViewportWidth())
+  const width = readViewportWidth()
+  scale.value = calcScale(width)
+  trackDeviceView(width)
+}
+
+function getScrollPercent() {
+  const el = document.documentElement
+  const scrollTop = window.scrollY || el.scrollTop
+  const max = el.scrollHeight - el.clientHeight
+  if (max <= 0) return 100
+  return Math.min(100, (scrollTop / max) * 100)
+}
+
+function onScroll() {
+  trackScrollDepth(getScrollPercent())
 }
 
 let ro: ResizeObserver | null = null
+let sectionObserver: IntersectionObserver | null = null
+
+const PAGE_LOAD_TIMEOUT_MS = 30_000
+const PAGE_SLOW_LOAD_MS = 5_000
+
+function waitForImage(img: HTMLImageElement) {
+  if (img.complete && img.naturalWidth > 0) return Promise.resolve()
+  if (img.complete && img.naturalWidth === 0) {
+    return Promise.reject(new Error(img.currentSrc || img.src || 'image_decode_failed'))
+  }
+  return new Promise<void>((resolve, reject) => {
+    const onLoad = () => {
+      cleanup()
+      resolve()
+    }
+    const onError = () => {
+      cleanup()
+      reject(new Error(img.currentSrc || img.src || 'image_load_failed'))
+    }
+    const cleanup = () => {
+      img.removeEventListener('load', onLoad)
+      img.removeEventListener('error', onError)
+    }
+    img.addEventListener('load', onLoad)
+    img.addEventListener('error', onError)
+  })
+}
+
+async function reportPageLoadOutcome() {
+  await nextTick()
+  const startedAt = performance.now()
+
+  const missingFiles = layers
+    .filter((l) => l.kind === 'image' && l.file && !resolveSrc(l.file))
+    .map((l) => l.file as string)
+
+  if (missingFiles.length) {
+    trackPageLoadError(`missing_assets:${missingFiles.slice(0, 5).join(',')}`)
+    return
+  }
+
+  const images = Array.from(viewport.value?.querySelectorAll('img') ?? [])
+  if (!images.length) {
+    trackPageLoadError('no_images_in_dom')
+    return
+  }
+
+  const slowTimerId = window.setTimeout(() => {
+    trackPageSlowLoad(PAGE_SLOW_LOAD_MS)
+  }, PAGE_SLOW_LOAD_MS)
+
+  let timedOut = false
+  const timeoutId = window.setTimeout(() => {
+    timedOut = true
+    trackPageLoadError('load_timeout')
+  }, PAGE_LOAD_TIMEOUT_MS)
+
+  try {
+    await Promise.all(images.map(waitForImage))
+    if (!timedOut) {
+      const elapsed = performance.now() - startedAt
+      trackPageLoadSuccess({ image_count: images.length, duration_ms: Math.round(elapsed) })
+      if (elapsed >= PAGE_SLOW_LOAD_MS) trackPageSlowLoad(elapsed)
+    }
+  } catch (err) {
+    if (!timedOut) {
+      const description = err instanceof Error ? err.message : 'image_load_failed'
+      trackPageLoadError(description.slice(0, 100))
+    }
+  } finally {
+    window.clearTimeout(slowTimerId)
+    window.clearTimeout(timeoutId)
+  }
+}
+
 onMounted(() => {
   updateScale()
+  onScroll()
   ro = new ResizeObserver(updateScale)
   if (viewport.value) ro.observe(viewport.value)
   window.addEventListener('resize', updateScale)
   window.visualViewport?.addEventListener('resize', updateScale)
+  window.addEventListener('scroll', onScroll, { passive: true })
+
+  sectionObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting || entry.intersectionRatio < 0.35) continue
+        const sectionId = (entry.target as HTMLElement).dataset.sectionId
+        if (sectionId) trackSectionView(sectionId)
+      }
+    },
+    { threshold: [0.35, 0.5] },
+  )
+
+  viewport.value
+    ?.querySelectorAll<HTMLElement>('[data-section-id]')
+    .forEach((el) => sectionObserver?.observe(el))
+
+  void reportPageLoadOutcome()
 })
 onUnmounted(() => {
   ro?.disconnect()
+  sectionObserver?.disconnect()
   window.removeEventListener('resize', updateScale)
   window.visualViewport?.removeEventListener('resize', updateScale)
+  window.removeEventListener('scroll', onScroll)
 })
 
 const stageStyle = computed(() => ({
@@ -100,7 +235,19 @@ const shellStyle = computed(() => ({
   height: `${DESIGN_H * scale.value}px`,
 }))
 
-function layerBox(layer: ManifestLayer, opts?: { looseHeight?: boolean }) {
+function sectionMarkerStyle(section: TrackSection): CSSProperties {
+  return {
+    position: 'absolute',
+    left: 0,
+    top: `${section.top}px`,
+    width: '100%',
+    height: `${section.height}px`,
+    pointerEvents: 'none',
+    opacity: 0,
+  }
+}
+
+function layerBox(layer: ManifestLayer, opts?: { looseHeight?: boolean }): CSSProperties {
   const clipH = layer.clipHeight
   const mask = layer.maskGradient
   return {
@@ -112,13 +259,13 @@ function layerBox(layer: ManifestLayer, opts?: { looseHeight?: boolean }) {
     opacity: layer.opacity,
     zIndex: layer.paintOrder + 1,
     overflow: clipH ? 'hidden' : undefined,
-    mixBlendMode: (layer.blendMode as any) || undefined,
+    mixBlendMode: (layer.blendMode as CSSProperties['mixBlendMode']) || undefined,
     WebkitMaskImage: mask || undefined,
     maskImage: mask || undefined,
   }
 }
 
-function textStyle(layer: ManifestLayer) {
+function textStyle(layer: ManifestLayer): CSSProperties {
   const s = layer.style || {}
   const nowrap = s.whiteSpace === 'nowrap'
   const centered = s.textAlign === 'center'
@@ -132,12 +279,12 @@ function textStyle(layer: ManifestLayer) {
     fontSize: s.fontSize ? `${s.fontSize}px` : undefined,
     fontWeight: s.fontWeight,
     fontFamily: s.fontFamily,
-    textAlign: (s.textAlign as 'left' | 'center' | 'right') || 'left',
+    textAlign: (s.textAlign as CSSProperties['textAlign']) || 'left',
     color: s.color || '#fff',
     letterSpacing: s.letterSpacing,
     textShadow: s.textShadow,
     lineHeight: s.lineHeight,
-    whiteSpace: nowrap ? 'nowrap' : ((s.whiteSpace as any) || 'pre-wrap'),
+    whiteSpace: nowrap ? 'nowrap' : ((s.whiteSpace as CSSProperties['whiteSpace']) || 'pre-wrap'),
     wordBreak: nowrap ? 'keep-all' : 'normal',
     overflowWrap: nowrap ? 'normal' : undefined,
     flexShrink: 0,
@@ -170,6 +317,14 @@ function richHtml(layer: ManifestLayer) {
   <div ref="viewport" class="viewport">
     <div class="shell" :style="shellStyle">
       <div class="stage" :style="stageStyle">
+        <div
+          v-for="section in TRACK_SECTIONS"
+          :key="section.id"
+          class="track-section"
+          :data-section-id="section.id"
+          :style="sectionMarkerStyle(section)"
+          aria-hidden="true"
+        />
         <template v-for="layer in layers" :key="layer.id">
           <div
             v-if="layer.kind === 'image' && layer.file && layer.clipHeight"
@@ -239,6 +394,10 @@ function richHtml(layer: ManifestLayer) {
     sans-serif;
   /* Layer assets are design-sized; never let global img rules shrink them */
   max-width: none;
+}
+
+.track-section {
+  z-index: 0;
 }
 
 .layer {
