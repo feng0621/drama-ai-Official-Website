@@ -5,6 +5,7 @@ import manifest from '@/assets/layers/manifest.json'
 type LayerStyle = {
   fontSize?: number
   fontWeight?: number | string
+  fontFamily?: string
   textAlign?: string
   color?: string
   letterSpacing?: string
@@ -114,6 +115,7 @@ function textStyle(layer: ManifestLayer) {
     transform: centered && nowrap ? 'translateX(-50%)' : undefined,
     fontSize: s.fontSize ? `${s.fontSize}px` : undefined,
     fontWeight: s.fontWeight,
+    fontFamily: s.fontFamily,
     textAlign: (s.textAlign as 'left' | 'center' | 'right') || 'left',
     color: s.color || '#fff',
     letterSpacing: s.letterSpacing,
