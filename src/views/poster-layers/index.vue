@@ -54,12 +54,26 @@ function resolveSrc(file: string | null) {
 
 const layers = (manifest.layers as ManifestLayer[]).filter((l) => !l.hidden)
 
-const scale = ref(1)
 const viewport = ref<HTMLElement | null>(null)
 
+function readViewportWidth() {
+  const vv = window.visualViewport?.width
+  const docW = document.documentElement.clientWidth || window.innerWidth
+  const elW = viewport.value?.clientWidth ?? 0
+  // Prefer the tighter width so the stage never overflows the visible screen.
+  const candidates = [docW, vv, elW].filter((n): n is number => typeof n === 'number' && n > 0)
+  return candidates.length ? Math.min(...candidates) : DESIGN_W
+}
+
+function calcScale(width: number) {
+  if (width <= 0) return 1
+  return Math.min(1, width / DESIGN_W)
+}
+
+const scale = ref(typeof window !== 'undefined' ? calcScale(window.innerWidth) : 1)
+
 function updateScale() {
-  const w = viewport.value?.clientWidth || window.innerWidth
-  scale.value = Math.min(1, w / DESIGN_W)
+  scale.value = calcScale(readViewportWidth())
 }
 
 let ro: ResizeObserver | null = null
@@ -68,10 +82,12 @@ onMounted(() => {
   ro = new ResizeObserver(updateScale)
   if (viewport.value) ro.observe(viewport.value)
   window.addEventListener('resize', updateScale)
+  window.visualViewport?.addEventListener('resize', updateScale)
 })
 onUnmounted(() => {
   ro?.disconnect()
   window.removeEventListener('resize', updateScale)
+  window.visualViewport?.removeEventListener('resize', updateScale)
 })
 
 const stageStyle = computed(() => ({
@@ -152,11 +168,6 @@ function richHtml(layer: ManifestLayer) {
 
 <template>
   <div ref="viewport" class="viewport">
-    <nav class="mode-switch">
-      <RouterLink class="mode-switch__link" to="/">图层拼装</RouterLink>
-      <RouterLink class="mode-switch__link" to="/full">全图合成</RouterLink>
-    </nav>
-
     <div class="shell" :style="shellStyle">
       <div class="stage" :style="stageStyle">
         <template v-for="layer in layers" :key="layer.id">
@@ -202,12 +213,16 @@ function richHtml(layer: ManifestLayer) {
   background: #05010f;
   overflow: hidden;
   position: relative;
+  /* Avoid iOS rubber-band revealing sideways bleed */
+  overscroll-behavior-x: none;
 }
 
 .shell {
   position: relative;
   width: 100%;
   overflow: hidden;
+  /* Reserve scaled height so layout matches visual transform */
+  will-change: height;
 }
 
 .stage {
@@ -222,6 +237,8 @@ function richHtml(layer: ManifestLayer) {
     'Microsoft YaHei',
     'Hiragino Sans GB',
     sans-serif;
+  /* Layer assets are design-sized; never let global img rules shrink them */
+  max-width: none;
 }
 
 .layer {
@@ -265,32 +282,5 @@ function richHtml(layer: ManifestLayer) {
   color: #e8c86a;
   text-shadow: 0 0 8px rgba(232, 200, 106, 0.28);
   white-space: nowrap;
-}
-
-.mode-switch {
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  display: flex;
-  gap: 8px;
-  justify-content: center;
-  padding: 10px 12px;
-  background: rgba(5, 1, 15, 0.82);
-  backdrop-filter: blur(10px);
-}
-
-.mode-switch__link {
-  padding: 6px 14px;
-  border-radius: 999px;
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.7);
-  text-decoration: none;
-  border: 1px solid rgba(168, 85, 247, 0.35);
-}
-
-.mode-switch__link.router-link-active {
-  color: #fff;
-  background: rgba(168, 85, 247, 0.35);
-  border-color: rgba(192, 132, 252, 0.7);
 }
 </style>
