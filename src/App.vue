@@ -50,7 +50,11 @@ onMounted(() => {
     <p>{{ mobilePlatform === 'android' ? '正在下载 Android APK…' : '正在打开 iPhone 安装教程…' }}</p>
   </main>
 
-  <div v-else-if="isPhone" class="phone-app-shell">
+  <div
+    v-else-if="isPhone"
+    class="phone-app-shell"
+    :class="{ 'phone-app-shell--with-install': showInstallAction }"
+  >
     <router-view />
 
     <aside v-if="showInstallAction" class="install-action" aria-label="安装剧元宇宙">
@@ -133,18 +137,27 @@ onMounted(() => {
   min-height: 100svh;
 }
 
+/* Reserve space so poster footer / QR can scroll above the fixed CTA */
+.phone-app-shell--with-install {
+  --install-cta-height: 52px;
+  --install-cta-gap: 16px;
+  padding-bottom: calc(
+    var(--install-cta-height) + var(--install-cta-gap) * 2 + env(safe-area-inset-bottom)
+  );
+}
+
 .install-action {
   position: fixed;
   z-index: 80;
   right: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom));
+  bottom: calc(var(--install-cta-gap, 16px) + env(safe-area-inset-bottom));
   left: 16px;
   pointer-events: none;
 }
 
 .install-action__button {
   width: min(100%, 460px);
-  min-height: 52px;
+  min-height: var(--install-cta-height, 52px);
   display: grid;
   place-items: center;
   margin: 0 auto;
