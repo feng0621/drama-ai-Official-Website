@@ -1,6 +1,11 @@
 <script setup lang="ts">
+import { onMounted } from 'vue'
 import { detectMobilePlatform, isPhoneDevice } from '@/utils/phone-device'
-import { openH5IosInstall } from '@/utils/h5-install'
+import {
+  ANDROID_APK_PATH,
+  openH5IosInstall,
+  resolveInstallDestination,
+} from '@/utils/h5-install'
 
 type NavigatorWithUserAgentData = Navigator & {
   userAgentData?: {
@@ -22,12 +27,30 @@ const mobilePlatform = detectMobilePlatform(deviceSignals)
 const isStandalone =
   window.matchMedia('(display-mode: standalone)').matches || browserNavigator.standalone === true
 const showInstallAction = isPhone && !isStandalone && mobilePlatform !== 'unsupported'
-const androidApkUrl = (import.meta.env.VITE_ANDROID_APK_URL as string | undefined)?.trim() ?? ''
+const androidApkUrl = new URL(ANDROID_APK_PATH, window.location.origin).href
+const isInstallLanding = /^#\/install(?:[/?]|$)/.test(window.location.hash)
+const installDestination = isInstallLanding
+  ? resolveInstallDestination(mobilePlatform, window.location.origin)
+  : null
 const currentUrl = window.location.href
+
+onMounted(() => {
+  if (installDestination) window.location.replace(installDestination)
+})
 </script>
 
 <template>
-  <div v-if="isPhone" class="phone-app-shell">
+  <main
+    v-if="isInstallLanding && installDestination"
+    class="install-redirect"
+    aria-labelledby="install-redirect-title"
+  >
+    <div class="install-redirect__spinner" aria-hidden="true"></div>
+    <h1 id="install-redirect-title">正在准备安装</h1>
+    <p>{{ mobilePlatform === 'android' ? '正在下载 Android APK…' : '正在打开 iPhone 安装教程…' }}</p>
+  </main>
+
+  <div v-else-if="isPhone" class="phone-app-shell">
     <router-view />
 
     <aside v-if="showInstallAction" class="install-action" aria-label="安装剧元宇宙">
@@ -40,18 +63,9 @@ const currentUrl = window.location.href
         安装到 iPhone
       </button>
 
-      <a
-        v-else-if="androidApkUrl"
-        class="install-action__button"
-        :href="androidApkUrl"
-        download
-      >
+      <a v-else class="install-action__button" :href="androidApkUrl" download>
         下载 Android APK
       </a>
-
-      <button v-else type="button" class="install-action__button is-disabled" disabled>
-        Android APK 暂未开放
-      </button>
     </aside>
   </div>
 
@@ -75,6 +89,46 @@ const currentUrl = window.location.href
 </template>
 
 <style scoped>
+.install-redirect {
+  min-height: 100svh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 32px;
+  color: #f4f1ff;
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 20%, rgba(125, 74, 255, 0.28), transparent 42%),
+    #07050d;
+}
+
+.install-redirect__spinner {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 20px;
+  border: 3px solid rgba(255, 255, 255, 0.16);
+  border-top-color: #9c6cff;
+  border-radius: 50%;
+  animation: install-spin 0.8s linear infinite;
+}
+
+.install-redirect h1 {
+  margin: 0;
+  font-size: 25px;
+}
+
+.install-redirect p {
+  margin: 10px 0 0;
+  color: #aaa5b7;
+  font-size: 14px;
+}
+
+@keyframes install-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .phone-app-shell {
   min-height: 100svh;
 }
@@ -107,12 +161,6 @@ const currentUrl = window.location.href
   box-shadow: 0 14px 38px rgba(45, 20, 104, 0.48);
   pointer-events: auto;
   cursor: pointer;
-}
-
-.install-action__button.is-disabled {
-  color: rgba(255, 255, 255, 0.65);
-  background: rgba(35, 29, 50, 0.92);
-  cursor: not-allowed;
 }
 
 .phone-gate {

@@ -15,6 +15,12 @@ const router = createRouter({
       redirect: '/',
     },
     {
+      path: '/install',
+      name: 'install',
+      component: () => import('@/views/poster-layers/index.vue'),
+      meta: { title: '安装剧元宇宙' },
+    },
+    {
       path: '/full',
       redirect: '/',
     },

@@ -206,3 +206,33 @@ cd ../App && npm test && npm run build
 ```
 
 Expected: all tests and both production builds pass.
+
+### Task 5: Hide App content from browser sessions
+
+**Files:**
+- Create: `App/src/components/BrowserInstallGate.vue`
+- Delete: `App/src/components/IosPwaInstallPrompt.vue`
+- Modify: `App/src/App.vue`
+- Modify: `App/src/utils/pwaInstall.ts`
+- Test: `App/src/utils/pwaInstall.test.ts`
+
+**Interfaces:**
+- Produces: `resolveAppLaunchMode(input): 'app' | 'ios-install' | 'blocked'`
+
+- [ ] **Step 1: Test all launch modes**
+
+Verify native IPA/APK and standalone PWA sessions return `app`, ordinary iPhone browsers return `ios-install`, and Android/iPad/desktop browsers return `blocked`.
+
+- [ ] **Step 2: Gate the root router**
+
+Render the existing App root only for `app`. Render `BrowserInstallGate` otherwise, so changing the hash route cannot expose App content.
+
+- [ ] **Step 3: Render browser-only screens**
+
+For `ios-install`, render only branded Safari Add to Home Screen instructions. For `blocked`, render only an iPhone-required message.
+
+- [ ] **Step 4: Verify**
+
+Run: `cd App && npm test && NODE_ENV=production npm run build:only && npm run cap:sync`
+
+Expected: all tests pass, H5 builds, and native sync succeeds.

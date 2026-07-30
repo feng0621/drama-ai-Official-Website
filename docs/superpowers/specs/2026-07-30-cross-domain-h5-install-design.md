@@ -15,16 +15,20 @@ Safari can only add the current origin to the Home Screen. Therefore the officia
 
 - On an iPhone outside standalone mode, show a fixed “安装到 iPhone” action.
 - Clicking it navigates to `https://h5-v1.juverse.ai/#/welcome?install=1`.
-- Android behavior remains the configured APK download.
+- Android downloads the Website-owned `/剧元宇宙-release.apk`.
 - Desktop and tablet gating remains unchanged.
+- Both poster QR images point to `https://dramaverse.juverse.ai/#/install`.
+- The `/install` landing automatically sends Android to the APK and iPhone to the H5 installation gate without flashing poster content.
 
 ## H5 App behavior
 
-- Add a global iOS install prompt component above the router.
-- Show its fixed action on iPhone Safari when the App is not running in standalone mode.
-- Automatically open its instruction sheet when the hash query contains `install=1`.
+- Add a root-level browser gate before the router view.
+- Native IPA/APK and installed standalone PWA sessions render the complete App.
+- An iPhone browser renders only a full-screen installation tutorial; App routes and content remain hidden.
+- Android, iPad, and desktop browsers render only an unsupported-device screen.
 - Instructions: open in Safari, tap Share, select “添加到主屏幕”.
-- Hide all installation UI when launched from the Home Screen.
+- The tutorial includes a looping CSS/SVG animation that highlights Safari Share and “添加到主屏幕”.
+- A successful standalone launch writes a local installed marker. Later Safari visits show “已经添加到主屏幕” with an option to reopen the tutorial.
 - Remove `install=1` after consuming it so refresh does not reopen the sheet.
 
 ## Manifest
@@ -35,7 +39,9 @@ Safari can only add the current origin to the Home Screen. Therefore the officia
 
 ## Failure handling
 
-- If the official website opens inside an in-app browser, the H5 instruction sheet explicitly asks the user to reopen the page in Safari.
+- If the official website opens inside an in-app browser, the H5 browser gate explicitly asks the user to reopen the page in Safari.
+- Changing the hash route cannot bypass the root-level browser gate.
+- The installed marker is advisory only because iOS exposes no reliable installed-PWA query API.
 - Installation remains a user-controlled Safari action; the website does not claim to force-install an iOS app.
 
 ## Verification
