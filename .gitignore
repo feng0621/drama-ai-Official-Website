@@ -12,6 +12,7 @@ dist
 dist-ssr
 *.local
 .responsive-check
+public/app-icon.png
 
 # Editor directories and files
 .vscode/*

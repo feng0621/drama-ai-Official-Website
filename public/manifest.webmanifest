@@ -1,0 +1,19 @@
+{
+  "name": "剧元宇宙 DramaVerse",
+  "short_name": "剧元宇宙",
+  "description": "全球首个 AI 短剧出海创业平台",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#05010f",
+  "theme_color": "#05010f",
+  "icons": [
+    {
+      "src": "./app-icon.png",
+      "type": "image/png",
+      "sizes": "1024x1024",
+      "purpose": "any maskable"
+    }
+  ]
+}

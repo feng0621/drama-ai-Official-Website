@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import type { CSSProperties } from 'vue'
 import manifest from '@/assets/layers/manifest.json'
 
 type LayerStyle = {
@@ -100,7 +101,7 @@ const shellStyle = computed(() => ({
   height: `${DESIGN_H * scale.value}px`,
 }))
 
-function layerBox(layer: ManifestLayer, opts?: { looseHeight?: boolean }) {
+function layerBox(layer: ManifestLayer, opts?: { looseHeight?: boolean }): CSSProperties {
   const clipH = layer.clipHeight
   const mask = layer.maskGradient
   return {
@@ -118,7 +119,7 @@ function layerBox(layer: ManifestLayer, opts?: { looseHeight?: boolean }) {
   }
 }
 
-function textStyle(layer: ManifestLayer) {
+function textStyle(layer: ManifestLayer): CSSProperties {
   const s = layer.style || {}
   const nowrap = s.whiteSpace === 'nowrap'
   const centered = s.textAlign === 'center'
