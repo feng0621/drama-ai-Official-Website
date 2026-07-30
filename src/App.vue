@@ -60,11 +60,11 @@ onMounted(() => {
         class="install-action__button"
         @click="openH5IosInstall"
       >
-        安装到 iPhone
+        下载剧元宇宙APP
       </button>
 
       <a v-else class="install-action__button" :href="androidApkUrl" download>
-        下载 Android APK
+        下载剧元宇宙APP
       </a>
     </aside>
   </div>

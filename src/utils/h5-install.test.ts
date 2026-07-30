@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ANDROID_APK_PATH,
-  H5_IOS_INSTALL_URL,
-  INSTALL_LANDING_URL,
-  resolveInstallDestination,
+    ANDROID_APK_PATH,
+    H5_IOS_INSTALL_URL,
+    INSTALL_LANDING_URL,
+    resolveInstallDestination,
 } from './h5-install'
 
 describe('H5_IOS_INSTALL_URL', () => {
