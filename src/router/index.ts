@@ -1,4 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
+import { trackUserVisit } from '@/utils/analytics'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -26,6 +27,7 @@ const router = createRouter({
 router.afterEach((to) => {
   const title = (to.meta.title as string) || '剧元宇宙 DramaVerse'
   document.title = title
+  trackUserVisit(to.fullPath, title)
 })
 
 export default router
