@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import { detectMobilePlatform, isPhoneDevice } from '@/utils/phone-device'
+import { openH5IosInstall } from '@/utils/h5-install'
 
 type NavigatorWithUserAgentData = Navigator & {
   userAgentData?: {
@@ -23,7 +23,6 @@ const isStandalone =
   window.matchMedia('(display-mode: standalone)').matches || browserNavigator.standalone === true
 const showInstallAction = isPhone && !isStandalone && mobilePlatform !== 'unsupported'
 const androidApkUrl = (import.meta.env.VITE_ANDROID_APK_URL as string | undefined)?.trim() ?? ''
-const installPromptOpen = ref(false)
 const currentUrl = window.location.href
 </script>
 
@@ -36,7 +35,7 @@ const currentUrl = window.location.href
         v-if="mobilePlatform === 'ios'"
         type="button"
         class="install-action__button"
-        @click="installPromptOpen = true"
+        @click="openH5IosInstall"
       >
         安装到 iPhone
       </button>
@@ -54,38 +53,6 @@ const currentUrl = window.location.href
         Android APK 暂未开放
       </button>
     </aside>
-
-    <Teleport to="body">
-      <div
-        v-if="installPromptOpen"
-        class="install-sheet"
-        role="presentation"
-        @click.self="installPromptOpen = false"
-      >
-        <section
-          class="install-sheet__panel"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="install-sheet-title"
-        >
-          <div class="install-sheet__handle" aria-hidden="true"></div>
-          <img class="install-sheet__icon" src="/app-icon.png" alt="" />
-          <h2 id="install-sheet-title">安装剧元宇宙到 iPhone</h2>
-          <ol>
-            <li>请使用 Safari 打开此页面</li>
-            <li>点击浏览器底部的“分享”按钮</li>
-            <li>选择“添加到主屏幕”，再点击“添加”</li>
-          </ol>
-          <button
-            type="button"
-            class="install-sheet__close"
-            @click="installPromptOpen = false"
-          >
-            我知道了
-          </button>
-        </section>
-      </div>
-    </Teleport>
   </div>
 
   <main v-else class="phone-gate" aria-labelledby="phone-gate-title">
@@ -146,72 +113,6 @@ const currentUrl = window.location.href
   color: rgba(255, 255, 255, 0.65);
   background: rgba(35, 29, 50, 0.92);
   cursor: not-allowed;
-}
-
-.install-sheet {
-  position: fixed;
-  z-index: 100;
-  inset: 0;
-  display: flex;
-  align-items: flex-end;
-  padding: 16px;
-  color: #f8f6ff;
-  background: rgba(3, 1, 8, 0.72);
-  backdrop-filter: blur(8px);
-}
-
-.install-sheet__panel {
-  width: min(100%, 480px);
-  margin: 0 auto;
-  padding: 12px 22px calc(22px + env(safe-area-inset-bottom));
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 24px;
-  background: #14101f;
-  box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.4);
-}
-
-.install-sheet__handle {
-  width: 42px;
-  height: 4px;
-  margin: 0 auto 20px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.24);
-}
-
-.install-sheet__icon {
-  width: 72px;
-  height: 72px;
-  display: block;
-  margin: 0 auto;
-  border-radius: 16px;
-}
-
-.install-sheet h2 {
-  margin: 14px 0 0;
-  font-size: 21px;
-  text-align: center;
-}
-
-.install-sheet ol {
-  display: grid;
-  gap: 12px;
-  margin: 22px 0;
-  padding-left: 24px;
-  color: #d4cee1;
-  font-size: 15px;
-  line-height: 1.6;
-}
-
-.install-sheet__close {
-  width: 100%;
-  min-height: 48px;
-  color: #fff;
-  font: inherit;
-  font-weight: 800;
-  border: 0;
-  border-radius: 14px;
-  background: #7555ff;
-  cursor: pointer;
 }
 
 .phone-gate {

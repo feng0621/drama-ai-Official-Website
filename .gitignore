@@ -15,7 +15,6 @@ dist-ssr
 .env.*
 !.env.example
 .responsive-check
-public/app-icon.png
 
 # Editor directories and files
 .vscode/*
