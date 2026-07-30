@@ -26,7 +26,7 @@ Safari can only add the current origin to the Home Screen. Therefore the officia
 - Native IPA/APK and installed standalone PWA sessions render the complete App.
 - An iPhone browser renders only a full-screen installation tutorial; App routes and content remain hidden.
 - Android, iPad, and desktop browsers render only an unsupported-device screen.
-- Instructions: open in Safari, tap Share, select “添加到主屏幕”.
+- Latest iPhone Safari instructions: tap Menu, Share, “查看更多”, then “添加到主屏幕”.
 - The tutorial includes a looping CSS/SVG animation that highlights Safari Share and “添加到主屏幕”.
 - A successful standalone launch writes a local installed marker. Later Safari visits show “已经添加到主屏幕” with an option to reopen the tutorial.
 - Remove `install=1` after consuming it so refresh does not reopen the sheet.
